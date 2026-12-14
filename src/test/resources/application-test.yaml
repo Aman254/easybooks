@@ -11,3 +11,7 @@ spring:
 
   flyway:
     enabled: true
+
+  data:
+    redis:
+      database: ${TEST_REDIS_DATABASE}

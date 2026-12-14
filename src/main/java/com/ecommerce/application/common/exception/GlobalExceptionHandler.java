@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.ecommerce.application.email.exception.EmailDeliveryException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -63,6 +64,18 @@ public class GlobalExceptionHandler {
 
         return buildResponse(
                 ErrorCode.INTERNAL_SERVER_ERROR,
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(EmailDeliveryException.class)
+    public ResponseEntity<ApiErrorResponse> handleEmailDeliveryException(
+            EmailDeliveryException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                ErrorCode.EMAIL_DELIVERY_FAILED,
                 request,
                 Map.of()
         );

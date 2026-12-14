@@ -37,10 +37,30 @@ public enum ErrorCode {
             "Access denied"
     ),
 
+    EMAIL_DELIVERY_FAILED(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "Unable to send email. Please try again later"
+    ),
+    OTP_RESEND_COOLDOWN(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Please wait before requesting another OTP"
+    ),
+
+    OTP_EMAIL_RATE_LIMIT_EXCEEDED(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Too many OTP requests. Please try again later"
+    ),
+
+    OTP_IP_RATE_LIMIT_EXCEEDED(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Too many requests. Please try again later"
+    ),
+
     INTERNAL_SERVER_ERROR(
             HttpStatus.INTERNAL_SERVER_ERROR,
             "An unexpected error occurred"
     );
+
 
     private final HttpStatus status;
     private final String message;
