@@ -79,7 +79,7 @@ public enum ErrorCode {
             HttpStatus.UNAUTHORIZED,
             "Authentication is required"
     ),
-    
+
     INVALID_REFRESH_TOKEN(
             HttpStatus.UNAUTHORIZED,
             "Invalid or expired refresh token"
@@ -88,6 +88,11 @@ public enum ErrorCode {
     EMAIL_NOT_VERIFIED(
             HttpStatus.FORBIDDEN,
             "Please verify your email address"
+    ),
+
+    INVALID_PASSWORD_RESET_TOKEN(
+            HttpStatus.BAD_REQUEST,
+            "Invalid or expired password reset token"
     ),
 
     INTERNAL_SERVER_ERROR(

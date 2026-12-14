@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.*;
 import com.ecommerce.application.auth.service.RefreshService;
 import org.springframework.web.bind.annotation.CookieValue;
 import com.ecommerce.application.auth.service.LogoutService;
+import com.ecommerce.application.auth.dto.request.ResetPasswordRequest;
+import com.ecommerce.application.auth.dto.response.VerifyPasswordResetOtpResponse;
+import com.ecommerce.application.auth.service.PasswordResetService;
 
 import java.util.UUID;
 
@@ -39,6 +42,7 @@ public class AuthController {
     private final RefreshTokenCookieService refreshTokenCookieService;
     private final RefreshService refreshService;
     private final LogoutService logoutService;
+    private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -170,6 +174,51 @@ public class AuthController {
                         HttpHeaders.CACHE_CONTROL,
                         "no-store"
                 )
+                .build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<SendOtpResponse> forgotPassword(
+            @Valid @RequestBody SendOtpRequest request,
+            HttpServletRequest servletRequest
+    ) {
+
+        SendOtpResponse response =
+                otpService.sendPasswordResetOtp(
+                        request.email(),
+                        servletRequest.getRemoteAddr()
+                );
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(response);
+    }
+
+    @PostMapping("/forgot-password/verify-otp")
+    public ResponseEntity<VerifyPasswordResetOtpResponse> verifyPasswordResetOtp(
+            @Valid @RequestBody VerifyOtpRequest request
+    ) {
+
+        VerifyPasswordResetOtpResponse response =
+                otpService.verifyPasswordResetOtp(
+                        request.email(),
+                        request.otp()
+                );
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(response);
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request
+    ) {
+
+        passwordResetService.resetPassword(request);
+
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .build();
     }
 

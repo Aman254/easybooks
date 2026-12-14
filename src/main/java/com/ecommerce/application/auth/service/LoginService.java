@@ -1,11 +1,8 @@
 package com.ecommerce.application.auth.service;
 
 import com.ecommerce.application.auth.dto.request.LoginRequest;
-import com.ecommerce.application.auth.dto.response.AuthenticatedUser;
-import com.ecommerce.application.auth.dto.response.LoginResponse;
-import com.ecommerce.application.auth.jwt.JwtService;
-import com.ecommerce.application.auth.session.CreatedSession;
 import com.ecommerce.application.auth.session.LoginResult;
+import com.ecommerce.application.auth.session.VerifiedCredentials;
 
 import lombok.RequiredArgsConstructor;
 
@@ -18,35 +15,17 @@ public class LoginService {
     private final CredentialAuthenticationService
             credentialAuthenticationService;
 
-    private final JwtService jwtService;
-
     private final SessionService sessionService;
 
     public LoginResult login(LoginRequest request) {
 
-        AuthenticatedUser user =
-                credentialAuthenticationService.authenticate(request);
-
-        CreatedSession session =
-                sessionService.createSession(user.id());
-
-        String accessToken =
-                jwtService.generateAccessToken(
-                        user,
-                        session.sessionId()
+        VerifiedCredentials verifiedCredentials =
+                credentialAuthenticationService.authenticate(
+                        request
                 );
 
-        LoginResponse response = new LoginResponse(
-                accessToken,
-                "Bearer",
-                jwtService.getAccessTokenExpirationInSeconds(),
-                user
-        );
-
-        return new LoginResult(
-                response,
-                session.refreshToken(),
-                session.expiresAt()
+        return sessionService.createSession(
+                verifiedCredentials
         );
     }
 }

@@ -82,6 +82,21 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/forgot-password"
+                        ).permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/forgot-password/verify-otp"
+                        ).permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/reset-password"
+                        ).permitAll()
+
+                        .requestMatchers(
                                 "/api/v1/admin/**"
                         ).hasRole("ADMIN")
 

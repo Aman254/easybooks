@@ -61,4 +61,10 @@ public class OtpRedisKeys {
         return "easybooks:auth:registration:token:"
                 + tokenHash;
     }
+
+    public String passwordResetToken(String tokenHash) {
+
+        return "easybooks:auth:password-reset:token:"
+                + tokenHash;
+    }
 }

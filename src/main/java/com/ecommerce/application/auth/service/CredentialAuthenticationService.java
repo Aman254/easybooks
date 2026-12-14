@@ -1,9 +1,9 @@
 package com.ecommerce.application.auth.service;
 
 import com.ecommerce.application.auth.dto.request.LoginRequest;
-import com.ecommerce.application.auth.dto.response.AuthenticatedUser;
 import com.ecommerce.application.auth.entity.UserCredential;
 import com.ecommerce.application.auth.repository.UserCredentialRepository;
+import com.ecommerce.application.auth.session.VerifiedCredentials;
 import com.ecommerce.application.common.exception.BusinessException;
 import com.ecommerce.application.common.exception.ErrorCode;
 import com.ecommerce.application.user.entity.User;
@@ -20,7 +20,9 @@ import java.util.UUID;
 public class CredentialAuthenticationService {
 
     private final UserRepository userRepository;
+
     private final UserCredentialRepository userCredentialRepository;
+
     private final PasswordEncoder passwordEncoder;
 
     private final String dummyPasswordHash;
@@ -30,6 +32,7 @@ public class CredentialAuthenticationService {
             UserCredentialRepository userCredentialRepository,
             PasswordEncoder passwordEncoder
     ) {
+
         this.userRepository = userRepository;
         this.userCredentialRepository = userCredentialRepository;
         this.passwordEncoder = passwordEncoder;
@@ -39,7 +42,7 @@ public class CredentialAuthenticationService {
         );
     }
 
-    public AuthenticatedUser authenticate(LoginRequest request) {
+    public VerifiedCredentials authenticate(LoginRequest request) {
 
         String email = request.email()
                 .trim()
@@ -72,24 +75,22 @@ public class CredentialAuthenticationService {
         }
 
         if (user.getStatus() != UserStatus.ACTIVE) {
+
             throw new BusinessException(
                     ErrorCode.ACCOUNT_NOT_ACTIVE
             );
         }
 
         if (!user.isEmailVerified()) {
+
             throw new BusinessException(
                     ErrorCode.EMAIL_NOT_VERIFIED
             );
         }
 
-        return new AuthenticatedUser(
+        return new VerifiedCredentials(
                 user.getId(),
-                user.getFirstName(),
-                user.getLastName(),
-                user.getEmail(),
-                user.getRole(),
-                user.isEmailVerified()
+                passwordHash
         );
     }
 }

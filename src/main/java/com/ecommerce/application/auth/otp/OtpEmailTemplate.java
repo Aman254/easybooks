@@ -64,4 +64,42 @@ public class OtpEmailTemplate {
                 </html>
                 """.formatted(otp, expiryMinutes);
     }
+
+    public String passwordReset(
+            String otp,
+            long expiryMinutes
+    ) {
+
+        return """
+                <html>
+                    <body style="font-family: Arial, sans-serif;">
+                
+                        <h2>Reset your EasyBooks password</h2>
+                
+                        <p>
+                            We received a request to reset
+                            your password.
+                        </p>
+                
+                        <p>Your verification code is:</p>
+                
+                        <h1 style="letter-spacing: 8px;">
+                            %s
+                        </h1>
+                
+                        <p>
+                            This code expires in %d minutes.
+                        </p>
+                
+                        <p>
+                            If you did not request a password reset,
+                            you can ignore this email.
+                        </p>
+                
+                        <p>EasyBooks Team</p>
+                
+                    </body>
+                </html>
+                """.formatted(otp, expiryMinutes);
+    }
 }

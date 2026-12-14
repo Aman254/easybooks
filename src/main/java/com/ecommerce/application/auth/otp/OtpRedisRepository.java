@@ -1,6 +1,8 @@
+
 package com.ecommerce.application.auth.otp;
 
 import com.ecommerce.application.auth.config.OtpProperties;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -20,7 +22,6 @@ public class OtpRedisRepository {
 
     private final DefaultRedisScript<Long> issueOtpScript;
     private final DefaultRedisScript<Long> verifyOtpScript;
-
     private final DefaultRedisScript<Long> consumeRegistrationTokenScript;
 
     public OtpRedisRepository(
@@ -63,6 +64,11 @@ public class OtpRedisRepository {
         validateDuration(
                 properties.registrationTokenExpiration(),
                 "Registration token expiration"
+        );
+
+        validateDuration(
+                properties.passwordResetTokenExpiration(),
+                "Password reset token expiration"
         );
     }
 
@@ -142,14 +148,22 @@ public class OtpRedisRepository {
             String email,
             String challengeId,
             String submittedOtpHash,
-            String registrationTokenHash,
+            String tokenHash,
             String emailIdentifier
     ) {
+
+        String tokenKey = resolveTokenKey(
+                purpose,
+                tokenHash
+        );
+
+        Duration tokenExpiration =
+                resolveTokenExpiration(purpose);
 
         List<String> keys = List.of(
                 otpRedisKeys.challenge(purpose, email),
                 otpRedisKeys.verificationRateLimit(purpose, email),
-                otpRedisKeys.registrationToken(registrationTokenHash)
+                tokenKey
         );
 
         Long result = redisTemplate.execute(
@@ -167,7 +181,7 @@ public class OtpRedisRepository {
                         properties.rateLimitWindow().toSeconds()
                 ),
                 String.valueOf(
-                        properties.registrationTokenExpiration().toSeconds()
+                        tokenExpiration.toSeconds()
                 ),
                 emailIdentifier
         );
@@ -185,7 +199,60 @@ public class OtpRedisRepository {
             String tokenHash,
             String emailIdentifier
     ) {
-        String key = otpRedisKeys.registrationToken(tokenHash);
+
+        return isTokenValid(
+                OtpPurpose.REGISTER,
+                tokenHash,
+                emailIdentifier
+        );
+    }
+
+    public boolean consumeRegistrationToken(
+            String tokenHash,
+            String emailIdentifier
+    ) {
+
+        return consumeToken(
+                OtpPurpose.REGISTER,
+                tokenHash,
+                emailIdentifier
+        );
+    }
+
+    public boolean isPasswordResetTokenValid(
+            String tokenHash,
+            String emailIdentifier
+    ) {
+
+        return isTokenValid(
+                OtpPurpose.PASSWORD_RESET,
+                tokenHash,
+                emailIdentifier
+        );
+    }
+
+    public boolean consumePasswordResetToken(
+            String tokenHash,
+            String emailIdentifier
+    ) {
+
+        return consumeToken(
+                OtpPurpose.PASSWORD_RESET,
+                tokenHash,
+                emailIdentifier
+        );
+    }
+
+    private boolean isTokenValid(
+            OtpPurpose purpose,
+            String tokenHash,
+            String emailIdentifier
+    ) {
+
+        String key = resolveTokenKey(
+                purpose,
+                tokenHash
+        );
 
         String storedEmailIdentifier =
                 redisTemplate.opsForValue().get(key);
@@ -193,27 +260,55 @@ public class OtpRedisRepository {
         return emailIdentifier.equals(storedEmailIdentifier);
     }
 
-    public boolean consumeRegistrationToken(
+    private boolean consumeToken(
+            OtpPurpose purpose,
             String tokenHash,
             String emailIdentifier
     ) {
-        List<String> keys = List.of(
-                otpRedisKeys.registrationToken(tokenHash)
+
+        String key = resolveTokenKey(
+                purpose,
+                tokenHash
         );
 
         Long result = redisTemplate.execute(
                 consumeRegistrationTokenScript,
-                keys,
+                List.of(key),
                 emailIdentifier
         );
 
         if (result == null) {
             throw new IllegalStateException(
-                    "Registration token consumption returned no result"
+                    "Token consumption script returned no result"
             );
         }
 
         return result == 1L;
+    }
+
+    private String resolveTokenKey(
+            OtpPurpose purpose,
+            String tokenHash
+    ) {
+
+        return switch (purpose) {
+
+            case REGISTER -> otpRedisKeys.registrationToken(tokenHash);
+
+            case PASSWORD_RESET -> otpRedisKeys.passwordResetToken(tokenHash);
+        };
+    }
+
+    private Duration resolveTokenExpiration(
+            OtpPurpose purpose
+    ) {
+
+        return switch (purpose) {
+
+            case REGISTER -> properties.registrationTokenExpiration();
+
+            case PASSWORD_RESET -> properties.passwordResetTokenExpiration();
+        };
     }
 
     private void validateDuration(
@@ -231,6 +326,4 @@ public class OtpRedisRepository {
             );
         }
     }
-
-
 }

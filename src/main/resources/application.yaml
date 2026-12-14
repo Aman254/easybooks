@@ -70,3 +70,4 @@ app:
       registration-token-expiration: 15m
       hmac-secret: ${OTP_HMAC_SECRET}
       max-verification-attempts-per-window: 10
+      password-reset-token-expiration: 15m

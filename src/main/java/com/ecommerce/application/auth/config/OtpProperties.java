@@ -27,6 +27,9 @@ public record OtpProperties(
         int maxAttempts,
 
         @NotNull
+        Duration passwordResetTokenExpiration,
+
+        @NotNull
         Duration resendCooldown,
 
         @Min(1)
