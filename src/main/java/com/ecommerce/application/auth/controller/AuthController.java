@@ -27,6 +27,8 @@ import com.ecommerce.application.auth.service.LogoutService;
 import com.ecommerce.application.auth.dto.request.ResetPasswordRequest;
 import com.ecommerce.application.auth.dto.response.VerifyPasswordResetOtpResponse;
 import com.ecommerce.application.auth.service.PasswordResetService;
+import com.ecommerce.application.auth.dto.request.ChangePasswordRequest;
+import com.ecommerce.application.auth.service.ChangePasswordService;
 
 import java.util.UUID;
 
@@ -43,6 +45,7 @@ public class AuthController {
     private final RefreshService refreshService;
     private final LogoutService logoutService;
     private final PasswordResetService passwordResetService;
+    private final ChangePasswordService changePasswordService;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -218,6 +221,36 @@ public class AuthController {
         passwordResetService.resetPassword(request);
 
         return ResponseEntity.noContent()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .build();
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<Void> changePassword(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangePasswordRequest request
+    ) {
+
+        UUID userId = UUID.fromString(jwt.getSubject());
+
+        UUID sessionId = UUID.fromString(
+                jwt.getClaimAsString("sid")
+        );
+
+        changePasswordService.changePassword(
+                userId,
+                sessionId,
+                request
+        );
+
+        ResponseCookie refreshCookie =
+                refreshTokenCookieService.clearCookie();
+
+        return ResponseEntity.noContent()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshCookie.toString()
+                )
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .build();
     }

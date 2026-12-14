@@ -32,6 +32,16 @@ public enum ErrorCode {
             "Account is not active"
     ),
 
+    INVALID_CURRENT_PASSWORD(
+            HttpStatus.BAD_REQUEST,
+            "Current password is incorrect"
+    ),
+
+    NEW_PASSWORD_SAME_AS_CURRENT(
+            HttpStatus.BAD_REQUEST,
+            "New password must be different from current password"
+    ),
+
     ACCESS_DENIED(
             HttpStatus.FORBIDDEN,
             "Access denied"
