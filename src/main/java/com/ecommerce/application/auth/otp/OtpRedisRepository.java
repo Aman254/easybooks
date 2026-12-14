@@ -8,34 +8,53 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Repository
 public class OtpRedisRepository {
 
     private final StringRedisTemplate redisTemplate;
-
     private final OtpRedisKeys otpRedisKeys;
-
     private final OtpProperties properties;
 
     private final DefaultRedisScript<Long> issueOtpScript;
+    private final DefaultRedisScript<Long> verifyOtpScript;
 
     public OtpRedisRepository(
             StringRedisTemplate redisTemplate,
             OtpRedisKeys otpRedisKeys,
             OtpProperties properties,
             @Qualifier("issueOtpScript")
-            DefaultRedisScript<Long> issueOtpScript
+            DefaultRedisScript<Long> issueOtpScript,
+            @Qualifier("verifyOtpScript")
+            DefaultRedisScript<Long> verifyOtpScript
     ) {
         this.redisTemplate = redisTemplate;
         this.otpRedisKeys = otpRedisKeys;
         this.properties = properties;
         this.issueOtpScript = issueOtpScript;
+        this.verifyOtpScript = verifyOtpScript;
 
-        validateDuration(properties.expiration());
-        validateDuration(properties.resendCooldown());
-        validateDuration(properties.rateLimitWindow());
-        validateDuration(properties.registrationTokenExpiration());
+        validateDuration(
+                properties.expiration(),
+                "OTP expiration"
+        );
+
+        validateDuration(
+                properties.resendCooldown(),
+                "OTP resend cooldown"
+        );
+
+        validateDuration(
+                properties.rateLimitWindow(),
+                "OTP rate limit window"
+        );
+
+        validateDuration(
+                properties.registrationTokenExpiration(),
+                "Registration token expiration"
+        );
     }
 
     public OtpIssueResult issue(
@@ -77,21 +96,94 @@ public class OtpRedisRepository {
 
         if (result == null) {
             throw new IllegalStateException(
-                    "Redis returned an empty OTP issue result"
+                    "OTP issuance script returned no result"
             );
         }
 
         return OtpIssueResult.fromCode(result);
     }
 
-    private void validateDuration(Duration duration) {
+    public Optional<OtpChallenge> findChallenge(
+            OtpPurpose purpose,
+            String email
+    ) {
+
+        String key = otpRedisKeys.challenge(purpose, email);
+
+        Map<Object, Object> fields =
+                redisTemplate.opsForHash().entries(key);
+
+        if (fields.isEmpty()) {
+            return Optional.empty();
+        }
+
+        return Optional.of(
+                new OtpChallenge(
+                        (String) fields.get("challengeId"),
+                        (String) fields.get("otpHash"),
+                        Integer.parseInt(
+                                (String) fields.get("attempts")
+                        )
+                )
+        );
+    }
+
+    public OtpVerificationResult verify(
+            OtpPurpose purpose,
+            String email,
+            String challengeId,
+            String submittedOtpHash,
+            String registrationTokenHash,
+            String emailIdentifier
+    ) {
+
+        List<String> keys = List.of(
+                otpRedisKeys.challenge(purpose, email),
+                otpRedisKeys.verificationRateLimit(purpose, email),
+                otpRedisKeys.registrationToken(registrationTokenHash)
+        );
+
+        Long result = redisTemplate.execute(
+                verifyOtpScript,
+                keys,
+                challengeId,
+                submittedOtpHash,
+                String.valueOf(
+                        properties.maxAttempts()
+                ),
+                String.valueOf(
+                        properties.maxVerificationAttemptsPerWindow()
+                ),
+                String.valueOf(
+                        properties.rateLimitWindow().toSeconds()
+                ),
+                String.valueOf(
+                        properties.registrationTokenExpiration().toSeconds()
+                ),
+                emailIdentifier
+        );
+
+        if (result == null) {
+            throw new IllegalStateException(
+                    "OTP verification script returned no result"
+            );
+        }
+
+        return OtpVerificationResult.fromCode(result);
+    }
+
+    private void validateDuration(
+            Duration duration,
+            String propertyName
+    ) {
 
         if (duration == null
                 || duration.toSeconds() <= 0
                 || duration.getNano() != 0) {
 
-            throw new IllegalStateException(
-                    "OTP durations must be positive whole seconds"
+            throw new IllegalArgumentException(
+                    propertyName
+                            + " must be a positive whole-second duration"
             );
         }
     }

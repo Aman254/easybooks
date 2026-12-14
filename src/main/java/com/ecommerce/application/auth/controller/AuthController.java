@@ -2,8 +2,10 @@ package com.ecommerce.application.auth.controller;
 
 import com.ecommerce.application.auth.dto.request.RegisterRequest;
 import com.ecommerce.application.auth.dto.request.SendOtpRequest;
+import com.ecommerce.application.auth.dto.request.VerifyOtpRequest;
 import com.ecommerce.application.auth.dto.response.RegisterResponse;
 import com.ecommerce.application.auth.dto.response.SendOtpResponse;
+import com.ecommerce.application.auth.dto.response.VerifyOtpResponse;
 import com.ecommerce.application.auth.service.AuthService;
 import com.ecommerce.application.auth.service.OtpService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,6 +44,20 @@ public class AuthController {
                 request.email(),
                 servletRequest.getRemoteAddr()
         );
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/register/verify-otp")
+    public ResponseEntity<VerifyOtpResponse> verifyRegistrationOtp(
+            @Valid @RequestBody VerifyOtpRequest request
+    ) {
+
+        VerifyOtpResponse response =
+                otpService.verifyRegistrationOtp(
+                        request.email(),
+                        request.otp()
+                );
 
         return ResponseEntity.ok(response);
     }

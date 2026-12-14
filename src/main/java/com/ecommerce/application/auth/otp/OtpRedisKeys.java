@@ -13,6 +13,7 @@ public class OtpRedisKeys {
 
     private final OtpHasher otpHasher;
 
+
     public String challenge(OtpPurpose purpose, String email) {
         return PREFIX
                 + purposeName(purpose)
@@ -53,5 +54,11 @@ public class OtpRedisKeys {
 
     private String purposeName(OtpPurpose purpose) {
         return purpose.name().toLowerCase(Locale.ROOT);
+    }
+
+    public String registrationToken(String tokenHash) {
+
+        return "easybooks:auth:registration:token:"
+                + tokenHash;
     }
 }

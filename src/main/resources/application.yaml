@@ -61,3 +61,4 @@ app:
       rate-limit-window: 1h
       registration-token-expiration: 15m
       hmac-secret: ${OTP_HMAC_SECRET}
+      max-verification-attempts-per-window: 10

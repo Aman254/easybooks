@@ -21,6 +21,9 @@ public record OtpProperties(
         Duration expiration,
 
         @Min(1)
+        int maxVerificationAttemptsPerWindow,
+
+        @Min(1)
         int maxAttempts,
 
         @NotNull

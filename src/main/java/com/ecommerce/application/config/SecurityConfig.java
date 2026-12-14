@@ -30,6 +30,10 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/actuator/health"
                         ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/register/verify-otp"
+                        ).permitAll()
                         .anyRequest().authenticated()
                 );
 

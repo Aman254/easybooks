@@ -55,6 +55,20 @@ public enum ErrorCode {
             HttpStatus.TOO_MANY_REQUESTS,
             "Too many requests. Please try again later"
     ),
+    OTP_INVALID_OR_EXPIRED(
+            HttpStatus.BAD_REQUEST,
+            "Invalid or expired verification code"
+    ),
+
+    OTP_MAX_ATTEMPTS_EXCEEDED(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Maximum OTP attempts exceeded. Request a new code"
+    ),
+
+    OTP_VERIFICATION_RATE_LIMIT_EXCEEDED(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Too many verification attempts. Please try again later"
+    ),
 
     INTERNAL_SERVER_ERROR(
             HttpStatus.INTERNAL_SERVER_ERROR,

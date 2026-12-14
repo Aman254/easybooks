@@ -2,6 +2,7 @@ package com.ecommerce.application.auth.service;
 
 import com.ecommerce.application.auth.config.OtpProperties;
 import com.ecommerce.application.auth.dto.response.SendOtpResponse;
+import com.ecommerce.application.auth.dto.response.VerifyOtpResponse;
 import com.ecommerce.application.auth.otp.*;
 import com.ecommerce.application.common.exception.BusinessException;
 import com.ecommerce.application.common.exception.ErrorCode;
@@ -30,6 +31,10 @@ public class OtpService {
     private final EmailService emailService;
 
     private final UserRepository userRepository;
+
+    private final RegistrationTokenGenerator registrationTokenGenerator;
+
+    private final RegistrationTokenHasher registrationTokenHasher;
 
     public SendOtpResponse sendRegistrationOtp(String email, String ipAddress) {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
@@ -91,6 +96,84 @@ public class OtpService {
 
             case IP_RATE_LIMIT_EXCEEDED -> throw new BusinessException(
                     ErrorCode.OTP_IP_RATE_LIMIT_EXCEEDED
+            );
+        }
+    }
+
+    public VerifyOtpResponse verifyRegistrationOtp(
+            String email,
+            String otp
+    ) {
+
+        String normalizedEmail =
+                email.trim().toLowerCase(Locale.ROOT);
+
+        OtpPurpose purpose = OtpPurpose.REGISTER;
+
+        if (otp.length() != properties.length()) {
+            throw new BusinessException(
+                    ErrorCode.OTP_INVALID_OR_EXPIRED
+            );
+        }
+
+        String challengeId = otpRedisRepository
+                .findChallenge(purpose, normalizedEmail)
+                .map(OtpChallenge::challengeId)
+                .orElse("");
+
+        String submittedOtpHash = otpHasher.hash(
+                purpose,
+                normalizedEmail,
+                challengeId,
+                otp
+        );
+
+        String registrationToken =
+                registrationTokenGenerator.generate();
+
+        String registrationTokenHash =
+                registrationTokenHasher.hash(registrationToken);
+
+        String emailIdentifier =
+                otpHasher.hashEmail(normalizedEmail);
+
+        OtpVerificationResult result = otpRedisRepository.verify(
+                purpose,
+                normalizedEmail,
+                challengeId,
+                submittedOtpHash,
+                registrationTokenHash,
+                emailIdentifier
+        );
+
+        handleVerificationResult(result);
+
+        return new VerifyOtpResponse(
+                "Email verified successfully",
+                registrationToken,
+                properties.registrationTokenExpiration().toSeconds()
+        );
+    }
+
+    private void handleVerificationResult(
+            OtpVerificationResult result
+    ) {
+
+        switch (result) {
+
+            case SUCCESS -> {
+            }
+
+            case EXPIRED, INVALID_OTP, CHALLENGE_CHANGED -> throw new BusinessException(
+                    ErrorCode.OTP_INVALID_OR_EXPIRED
+            );
+
+            case MAX_ATTEMPTS_EXCEEDED -> throw new BusinessException(
+                    ErrorCode.OTP_MAX_ATTEMPTS_EXCEEDED
+            );
+
+            case VERIFICATION_RATE_LIMIT_EXCEEDED -> throw new BusinessException(
+                    ErrorCode.OTP_VERIFICATION_RATE_LIMIT_EXCEEDED
             );
         }
     }
