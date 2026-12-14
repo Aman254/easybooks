@@ -51,6 +51,14 @@ app:
       base-url: https://api.resend.com
 
   auth:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: easybooks
+      audience: easybooks-api
+      access-token-expiration: 15m
+    session:
+      expiration: 7d
+      cookie-secure: ${AUTH_COOKIE_SECURE:false}
     otp:
       length: 6
       expiration: 5m

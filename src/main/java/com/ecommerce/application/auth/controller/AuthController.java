@@ -1,22 +1,31 @@
 package com.ecommerce.application.auth.controller;
 
+import com.ecommerce.application.auth.dto.request.LoginRequest;
 import com.ecommerce.application.auth.dto.request.RegisterRequest;
 import com.ecommerce.application.auth.dto.request.SendOtpRequest;
 import com.ecommerce.application.auth.dto.request.VerifyOtpRequest;
-import com.ecommerce.application.auth.dto.response.RegisterResponse;
-import com.ecommerce.application.auth.dto.response.SendOtpResponse;
-import com.ecommerce.application.auth.dto.response.VerifyOtpResponse;
+import com.ecommerce.application.auth.dto.response.*;
 import com.ecommerce.application.auth.service.AuthService;
+import com.ecommerce.application.auth.service.CurrentUserService;
+import com.ecommerce.application.auth.service.LoginService;
 import com.ecommerce.application.auth.service.OtpService;
+import com.ecommerce.application.auth.session.LoginResult;
+import com.ecommerce.application.auth.session.RefreshTokenCookieService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import com.ecommerce.application.auth.service.RefreshService;
+import org.springframework.web.bind.annotation.CookieValue;
+import com.ecommerce.application.auth.service.LogoutService;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -25,6 +34,11 @@ public class AuthController {
 
     private final AuthService authService;
     private final OtpService otpService;
+    private final LoginService loginService;
+    private final CurrentUserService currentUserService;
+    private final RefreshTokenCookieService refreshTokenCookieService;
+    private final RefreshService refreshService;
+    private final LogoutService logoutService;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -61,4 +75,102 @@ public class AuthController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(
+            @Valid @RequestBody LoginRequest request
+    ) {
+
+        LoginResult result = loginService.login(request);
+
+        ResponseCookie refreshCookie =
+                refreshTokenCookieService.createCookie(
+                        result.refreshToken(),
+                        result.refreshTokenExpiresAt()
+                );
+
+        return ResponseEntity.ok()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshCookie.toString()
+                )
+                .header(
+                        HttpHeaders.CACHE_CONTROL,
+                        "no-store"
+                )
+                .body(result.response());
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<AuthenticatedUser> getCurrentUser(
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        UUID userId = UUID.fromString(jwt.getSubject());
+
+        return ResponseEntity.ok()
+                .header("Cache-Control", "no-store")
+                .body(currentUserService.getCurrentUser(userId));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(
+
+            @CookieValue(
+                    name = RefreshTokenCookieService.COOKIE_NAME,
+                    required = false
+            )
+            String refreshToken
+
+    ) {
+
+        LoginResult result =
+                refreshService.refresh(refreshToken);
+
+        ResponseCookie refreshCookie =
+                refreshTokenCookieService.createCookie(
+                        result.refreshToken(),
+                        result.refreshTokenExpiresAt()
+                );
+
+        return ResponseEntity.ok()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshCookie.toString()
+                )
+                .header(
+                        HttpHeaders.CACHE_CONTROL,
+                        "no-store"
+                )
+                .body(result.response());
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+
+            @CookieValue(
+                    name = RefreshTokenCookieService.COOKIE_NAME,
+                    required = false
+            )
+            String refreshToken
+
+    ) {
+
+        logoutService.logout(refreshToken);
+
+        ResponseCookie clearedCookie =
+                refreshTokenCookieService.clearCookie();
+
+        return ResponseEntity.noContent()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        clearedCookie.toString()
+                )
+                .header(
+                        HttpHeaders.CACHE_CONTROL,
+                        "no-store"
+                )
+                .build();
+    }
+
 }
