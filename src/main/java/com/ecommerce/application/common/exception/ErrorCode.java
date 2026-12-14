@@ -69,6 +69,11 @@ public enum ErrorCode {
             HttpStatus.TOO_MANY_REQUESTS,
             "Too many verification attempts. Please try again later"
     ),
+    
+    INVALID_REGISTRATION_TOKEN(
+            HttpStatus.BAD_REQUEST,
+            "Invalid or expired registration token. Please verify your email again"
+    ),
 
     INTERNAL_SERVER_ERROR(
             HttpStatus.INTERNAL_SERVER_ERROR,

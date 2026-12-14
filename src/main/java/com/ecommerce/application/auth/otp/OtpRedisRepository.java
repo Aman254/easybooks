@@ -21,20 +21,29 @@ public class OtpRedisRepository {
     private final DefaultRedisScript<Long> issueOtpScript;
     private final DefaultRedisScript<Long> verifyOtpScript;
 
+    private final DefaultRedisScript<Long> consumeRegistrationTokenScript;
+
     public OtpRedisRepository(
             StringRedisTemplate redisTemplate,
             OtpRedisKeys otpRedisKeys,
             OtpProperties properties,
+
             @Qualifier("issueOtpScript")
             DefaultRedisScript<Long> issueOtpScript,
+
             @Qualifier("verifyOtpScript")
-            DefaultRedisScript<Long> verifyOtpScript
+            DefaultRedisScript<Long> verifyOtpScript,
+
+            @Qualifier("consumeRegistrationTokenScript")
+            DefaultRedisScript<Long> consumeRegistrationTokenScript
     ) {
         this.redisTemplate = redisTemplate;
         this.otpRedisKeys = otpRedisKeys;
         this.properties = properties;
         this.issueOtpScript = issueOtpScript;
         this.verifyOtpScript = verifyOtpScript;
+        this.consumeRegistrationTokenScript =
+                consumeRegistrationTokenScript;
 
         validateDuration(
                 properties.expiration(),
@@ -172,6 +181,41 @@ public class OtpRedisRepository {
         return OtpVerificationResult.fromCode(result);
     }
 
+    public boolean isRegistrationTokenValid(
+            String tokenHash,
+            String emailIdentifier
+    ) {
+        String key = otpRedisKeys.registrationToken(tokenHash);
+
+        String storedEmailIdentifier =
+                redisTemplate.opsForValue().get(key);
+
+        return emailIdentifier.equals(storedEmailIdentifier);
+    }
+
+    public boolean consumeRegistrationToken(
+            String tokenHash,
+            String emailIdentifier
+    ) {
+        List<String> keys = List.of(
+                otpRedisKeys.registrationToken(tokenHash)
+        );
+
+        Long result = redisTemplate.execute(
+                consumeRegistrationTokenScript,
+                keys,
+                emailIdentifier
+        );
+
+        if (result == null) {
+            throw new IllegalStateException(
+                    "Registration token consumption returned no result"
+            );
+        }
+
+        return result == 1L;
+    }
+
     private void validateDuration(
             Duration duration,
             String propertyName
@@ -187,4 +231,6 @@ public class OtpRedisRepository {
             );
         }
     }
+
+
 }

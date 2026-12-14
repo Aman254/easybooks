@@ -3,14 +3,16 @@ package com.ecommerce.application.auth.service;
 import com.ecommerce.application.auth.dto.request.RegisterRequest;
 import com.ecommerce.application.auth.entity.UserCredential;
 import com.ecommerce.application.auth.repository.UserCredentialRepository;
+import com.ecommerce.application.auth.support.RegistrationTokenTestHelper;
 import com.ecommerce.application.user.repository.UserRepository;
-import org.springframework.dao.InvalidDataAccessApiUsageException;
 
 import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -23,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
+@Import(RegistrationTokenTestHelper.class)
 class AuthServiceTransactionTest {
 
     @Autowired
@@ -34,6 +37,9 @@ class AuthServiceTransactionTest {
     @Autowired
     private EntityManager entityManager;
 
+    @Autowired
+    private RegistrationTokenTestHelper tokenTestHelper;
+
     @MockitoSpyBean
     private UserCredentialRepository userCredentialRepository;
 
@@ -43,30 +49,46 @@ class AuthServiceTransactionTest {
         String email = "rollback-" + UUID.randomUUID()
                 + "@example.com";
 
-        RegisterRequest request = new RegisterRequest(
-                "Aman",
-                "Mishra",
-                email,
-                "MySecurePassword123"
-        );
+        String registrationToken =
+                tokenTestHelper.createValidToken(email);
 
-        doAnswer(invocation -> {
+        try {
 
-            entityManager.flush();
-
-            throw new IllegalStateException(
-                    "Simulated credential persistence failure"
+            RegisterRequest request = new RegisterRequest(
+                    "Aman",
+                    "Mishra",
+                    email,
+                    "MySecurePassword123",
+                    registrationToken
             );
 
-        }).when(userCredentialRepository)
-                .save(any(UserCredential.class));
+            doAnswer(invocation -> {
 
-        assertThatThrownBy(() -> authService.register(request))
-                .isInstanceOf(InvalidDataAccessApiUsageException.class)
-                .hasRootCauseInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Simulated credential persistence failure");
+                entityManager.flush();
 
-        assertThat(userRepository.existsByEmail(email))
-                .isFalse();
+                throw new IllegalStateException(
+                        "Simulated credential persistence failure"
+                );
+
+            }).when(userCredentialRepository)
+                    .save(any(UserCredential.class));
+
+            assertThatThrownBy(() -> authService.register(request))
+                    .isInstanceOf(InvalidDataAccessApiUsageException.class)
+                    .hasRootCauseInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(
+                            "Simulated credential persistence failure"
+                    );
+
+            assertThat(userRepository.existsByEmail(email))
+                    .isFalse();
+
+            assertThat(tokenTestHelper.exists(registrationToken))
+                    .isFalse();
+
+        } finally {
+
+            tokenTestHelper.delete(registrationToken);
+        }
     }
 }

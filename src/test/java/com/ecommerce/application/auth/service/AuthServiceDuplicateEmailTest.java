@@ -1,6 +1,7 @@
 package com.ecommerce.application.auth.service;
 
 import com.ecommerce.application.auth.dto.request.RegisterRequest;
+import com.ecommerce.application.auth.support.RegistrationTokenTestHelper;
 import com.ecommerce.application.common.exception.BusinessException;
 import com.ecommerce.application.common.exception.ErrorCode;
 import com.ecommerce.application.user.entity.User;
@@ -9,6 +10,7 @@ import com.ecommerce.application.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -20,10 +22,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
+@Import(RegistrationTokenTestHelper.class)
 class AuthServiceDuplicateEmailTest {
 
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private RegistrationTokenTestHelper tokenTestHelper;
 
     @MockitoSpyBean
     private UserRepository userRepository;
@@ -38,7 +44,12 @@ class AuthServiceDuplicateEmailTest {
                 new User("Aman", "Mishra", email)
         );
 
+        String registrationToken = null;
+
         try {
+
+            registrationToken =
+                    tokenTestHelper.createValidToken(email);
 
             doReturn(false)
                     .when(userRepository)
@@ -48,7 +59,8 @@ class AuthServiceDuplicateEmailTest {
                     "Rahul",
                     "Sharma",
                     email,
-                    "MySecurePassword123"
+                    "MySecurePassword123",
+                    registrationToken
             );
 
             assertThatThrownBy(() -> authService.register(request))
@@ -67,8 +79,18 @@ class AuthServiceDuplicateEmailTest {
                     .extracting(User::getId)
                     .isEqualTo(existingUser.getId());
 
+            assertThat(tokenTestHelper.exists(registrationToken))
+                    .isFalse();
+
         } finally {
-            userRepository.deleteById(existingUser.getId());
+
+            try {
+                if (registrationToken != null) {
+                    tokenTestHelper.delete(registrationToken);
+                }
+            } finally {
+                userRepository.deleteById(existingUser.getId());
+            }
         }
     }
 }
